@@ -750,6 +750,7 @@ var JOBS={
 };
 function curJob(){return JOBS[card.job]||JOBS['自定 / 不设职业']}
 function isJobSkill(name){
+  if(name==='克苏鲁神话')return false;
   var j=curJob();
   if(!j.sk.length)return true;
   if(name==='信用评级')return true;
