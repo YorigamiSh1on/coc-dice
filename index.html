@@ -752,6 +752,7 @@ function curJob(){return JOBS[card.job]||JOBS['自定 / 不设职业']}
 function isJobSkill(name){
   var j=curJob();
   if(!j.sk.length)return true;
+  if(name==='信用评级')return true;
   if(j.sk.indexOf(name)>=0)return true;
   if(j.social&&j.social.indexOf(name)>=0)return card.socialChoice===name;
   if(j.free&&card.freeSkill===name)return true;
@@ -818,6 +819,9 @@ function rollAll(){
   ATTRS.forEach(function(a){card.attrs[a.k]=a.roll()});
   card.luck=r3d6x5();
   card.alloc={};
+  card.cur={};
+  card.grow={};
+  card.tick={};
   renderAll();
 }
 function rollOne(k){
@@ -901,7 +905,7 @@ function fillFreeSelect(j){
   wrap.style.display='';
   if(!s.options.length){
     var none=document.createElement('option');none.value='';none.textContent='（还没选）';s.appendChild(none);
-    SKILLS.forEach(function(sk){var o=document.createElement('option');o.value=sk[0];o.textContent=sk[0];s.appendChild(o)});
+    SKILLS.forEach(function(sk){if(sk[0]==='克苏鲁神话')return;var o=document.createElement('option');o.value=sk[0];o.textContent=sk[0];s.appendChild(o)});
   }
   s.value=card.freeSkill||'';
 }
@@ -968,7 +972,7 @@ function renderSkills(){
       tr.innerHTML='<td>'+name+(mine&&j.sk.length?'<span class="jobtag">本行</span>':'')+'</td>'+
         '<td class="num">'+baseOf(sk)+'</td>'+
         '<td class="num"><input type="number" min="0" value="'+(a.occ||0)+'" data-k="'+name+'" data-t="occ"'+(mine?'':' disabled')+'></td>'+
-        '<td class="num"><input type="number" min="0" value="'+(a.int||0)+'" data-k="'+name+'" data-t="int"></td>'+
+        '<td class="num"><input type="number" min="0" value="'+(a.int||0)+'" data-k="'+name+'" data-t="int"'+(name==='克苏鲁神话'?' disabled':'')+'></td>'+
         '<td class="tot'+(tot>99?' over':'')+'">'+tot+(g?'<span style="color:#2f7a56;font-size:11px"> +'+g+'</span>':'')+'</td>';
       t.appendChild(tr);
     });
@@ -980,6 +984,10 @@ function renderSkills(){
       var v=parseInt(inp.value)||0;
       if(v<0)v=0;
       if(!card.alloc[k])card.alloc[k]={occ:0,int:0};
+      if(ty==='occ'&&k==='信用评级'){
+        var crTop=curJob().credit[1];
+        if(v>crTop){v=crTop;inp.value=v}
+      }
       card.alloc[k][ty]=v;
       var row=inp.closest('tr');
       var tt=totalOf(k);
@@ -1060,9 +1068,26 @@ var LIBKEY='coc-cards-v1';
 function loadLib(){try{return JSON.parse(localStorage.getItem(LIBKEY)||'{}')||{}}catch(e){return{}}}
 function saveLib(o){try{localStorage.setItem(LIBKEY,JSON.stringify(o));return true}catch(e){alert('存不进去：'+e.message);return false}}
 function deepCopy(o){return JSON.parse(JSON.stringify(o))}
+function cardIssues(){
+  var out=[];
+  var j=curJob();
+  var a=card.attrs||{};
+  var occ=occPoolOf(), itr=(a.int||0)*2;
+  var occUsed=0, itrUsed=0;
+  for(var k in card.alloc){occUsed+=(+card.alloc[k].occ||0);itrUsed+=(+card.alloc[k].int||0)}
+  if(occUsed>occ) out.push('职业技能点超支 '+(occUsed-occ)+' 点（用了 '+occUsed+' / 共 '+occ+'）');
+  if(itrUsed>itr) out.push('兴趣技能点超支 '+(itrUsed-itr)+' 点（用了 '+itrUsed+' / 共 '+itr+'）');
+  if(j.sk.length){
+    var cr=totalOf('信用评级');
+    if(cr<j.credit[0]||cr>j.credit[1]) out.push('信用评级 '+cr+'% 不在「'+card.job+'」要求的 '+j.credit[0]+'–'+j.credit[1]+'% 区间里');
+  }
+  return out;
+}
 function saveCardToLib(){
   var n=(document.getElementById('cardName').value||'').trim()||((card.info&&card.info.name)||'').trim();
   if(!n){alert('先给它起个名字');return}
+  var iss=cardIssues();
+  if(iss.length&&!confirm('这张卡还有几处对不上：'+iss.join('；')+'。仍然要保存吗？'))return;
   var lib=loadLib();
   if(lib[n]&&!confirm('已经有一张叫「'+n+'」的了，覆盖成现在这张？'))return;
   lib[n]=deepCopy(card);
