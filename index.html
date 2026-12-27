@@ -611,13 +611,17 @@ function doCheck(){
   if(rolling)return;
   var skill=parseInt(document.getElementById('checkTarget').value)||0;
   var bonus=parseInt(document.getElementById('bonus').value)||0;
-  var dice=[d(100)];
-  var extra=Math.abs(bonus);
-  for(var i=0;i<extra;i++)dice.push(d(100));
-  var pick;
-  if(bonus>0)pick=Math.min.apply(null,dice);
-  else if(bonus<0)pick=Math.max.apply(null,dice);
-  else pick=dice[0];
+  if(bonus>2)bonus=2; else if(bonus<-2)bonus=-2;
+  // CoC 7 版：个位骰只掷一颗，奖励/惩罚骰只加掷十位骰，取最有利/最不利的十位
+  var ones=Math.floor(Math.random()*10);
+  var tens=[Math.floor(Math.random()*10)];
+  for(var i=0;i<Math.abs(bonus);i++)tens.push(Math.floor(Math.random()*10));
+  var cand=tens.map(function(t){var x=t*10+ones; return x===0?100:x});
+  var pick=bonus>0?Math.min.apply(null,cand):(bonus<0?Math.max.apply(null,cand):cand[0]);
+  var diceNote='';
+  if(bonus!==0){
+    diceNote=(bonus>0?'奖励骰':'惩罚骰')+'：十位 '+tens.join('/')+' ＋ 个位 '+ones+' → '+cand.join(' / ')+(cand.length>1?'，取 '+pick:'');
+  }
   var hint=document.getElementById('rankHint');
   if(hint){
     var e=Math.max(1,Math.floor(skill/5)), hh=Math.max(1,Math.floor(skill/2));
@@ -629,9 +633,9 @@ function doCheck(){
   rollD100(pick,function(){
     rolling=false;
     big.textContent=pick;
-    v.textContent=r.k+'（目标 '+skill+(pick>skill?'，差 '+(pick-skill)+' 点':'')+'）'+(dice.length>1?'  骰：'+dice.join(' / '):'');
+    v.textContent=r.k+'（目标 '+skill+(pick>skill?'，差 '+(pick-skill)+' 点':'')+'）'+(diceNote?'  '+diceNote:'');
     v.style.color=r.c;
-    addLog('检定 目标'+skill+' → '+pick+' '+r.k+(dice.length>1?' ['+dice.join('/')+']':''));
+    addLog('检定 目标'+skill+' → '+pick+' '+r.k+(diceNote?' ['+diceNote+']':''));
     sClack();
     if(r.k==='大成功')setTimeout(function(){sTone([784,988,1319],0.24)},240);
     else if(r.k==='大失败')setTimeout(function(){sTone([330,247,175],0.32)},240);
@@ -666,15 +670,16 @@ function doSan(){
   var t=d(100);
   var ok=t<=cur;
   var loss=ok?w:l;
-  var left=cur-loss;
+  var left=Math.max(0,cur-loss);
+  var capped=(cur-loss<0);
   var big=document.getElementById('sanRoll'), v=document.getElementById('sanVerdict');
   actx(); rolling=true; big.textContent=''; v.textContent=''; v.style.color='';
   rollD100(t,function(){
     rolling=false;
     big.textContent=t;
-    v.textContent=(ok?'理智检定成功':'理智检定失败')+'　损失 '+loss+'　剩余 '+left+' / '+cur;
+    v.textContent=(ok?'理智检定成功':'理智检定失败')+'　损失 '+loss+'　剩余 '+left+' / '+cur+(capped?'（扣到 0 为止）':'');
     v.style.color=ok?'#2f7a56':'#b03030';
-    addLog('SAN检定 当前'+cur+' → '+t+(ok?' 成功':' 失败')+' 损'+loss+' 余'+left);
+    addLog('SAN检定 当前'+cur+' → '+t+(ok?' 成功':' 失败')+' 损'+loss+' 余'+left+(capped?'（扣到 0 为止）':''));
     sClack();
     if(!ok)setTimeout(function(){sTone([300,240,170],0.34)},240);
   });
